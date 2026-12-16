@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   buildPostGraph,
   getBacklinks,
+  ringLayout,
   type PostGraphInput,
 } from "../src/lib/post-graph";
 
@@ -80,9 +81,7 @@ describe("buildPostGraph", () => {
       post("a", "Alpha", "see [[JavaScript/Symbol]]"),
       post("JavaScript/Symbol", "JS Symbol"),
     ]);
-    expect(links).toEqual([
-      { source: "JavaScript/Symbol", target: "a" },
-    ]);
+    expect(links).toEqual([{ source: "JavaScript/Symbol", target: "a" }]);
   });
 
   it("strips a trailing .md from the target before id matching", () => {
@@ -90,9 +89,7 @@ describe("buildPostGraph", () => {
       post("a", "Alpha", "see [[JavaScript/Symbol.md]]"),
       post("JavaScript/Symbol", "JS Symbol"),
     ]);
-    expect(links).toEqual([
-      { source: "JavaScript/Symbol", target: "a" },
-    ]);
+    expect(links).toEqual([{ source: "JavaScript/Symbol", target: "a" }]);
   });
 
   it("matches titles case-insensitively", () => {
@@ -135,10 +132,7 @@ describe("buildPostGraph", () => {
 
 describe("getBacklinks", () => {
   it("returns an empty list when no post references the target", () => {
-    const result = getBacklinks(
-      [post("a", "Alpha"), post("b", "Beta")],
-      "a",
-    );
+    const result = getBacklinks([post("a", "Alpha"), post("b", "Beta")], "a");
     expect(result).toEqual([]);
   });
 
@@ -172,10 +166,7 @@ describe("getBacklinks", () => {
   });
 
   it("excludes the target post itself even if its body wikilinks to itself", () => {
-    const result = getBacklinks(
-      [post("a", "Alpha", "I am [[Alpha]]")],
-      "a",
-    );
+    const result = getBacklinks([post("a", "Alpha", "I am [[Alpha]]")], "a");
     expect(result).toEqual([]);
   });
 
@@ -219,5 +210,57 @@ describe("getBacklinks", () => {
       "b",
     );
     expect(result).toEqual([]);
+  });
+});
+
+describe("ringLayout", () => {
+  const cx = (w: number) => w / 2;
+
+  it("keeps a circle on wide screens", () => {
+    const { rx, ry, tilt } = ringLayout(1366, 900, 81);
+    expect(rx).toBe(ry);
+    expect(tilt).toBe(0);
+  });
+
+  it("stretches into a tall ellipse that fits narrow screens", () => {
+    const { rx, ry } = ringLayout(390, 844, 141);
+    expect(rx).toBeLessThanOrEqual(390 / 2 - 40);
+    expect(ry).toBeGreaterThan(rx);
+  });
+
+  it.each([
+    [1366, 900, 81],
+    [1280, 720, 81],
+    [390, 844, 141],
+    [360, 640, 141],
+    [640, 1000, 81],
+    [768, 1024, 81],
+    [635, 252, 81],
+    [844, 322, 81],
+    [844, 390, 81],
+    [740, 360, 81],
+  ])("keeps the ring above the hints at %ix%i", (w, h, hints) => {
+    const { cy, rx, ry } = ringLayout(w, h, hints);
+    const usable = h - hints;
+    expect(cy - ry).toBeGreaterThanOrEqual(0);
+    // Room below the ring for the lowest node and its label, scaled on short canvases.
+    expect(cy + ry).toBeLessThanOrEqual(
+      usable - Math.min(90, 0.36 * usable) + 0.001,
+    );
+    expect(cx(w) - rx).toBeGreaterThanOrEqual(40);
+  });
+
+  it("changes smoothly as the canvas gets shorter", () => {
+    for (let h = 400; h < 700; h++) {
+      const a = ringLayout(1280, h, 81);
+      const b = ringLayout(1280, h + 1, 81);
+      expect(Math.abs(a.rx - b.rx)).toBeLessThan(5);
+    }
+  });
+
+  it("keeps node positions inside very narrow canvases", () => {
+    const { cx, rx } = ringLayout(80, 600, 81);
+    expect(cx - rx).toBeGreaterThanOrEqual(0);
+    expect(cx + rx).toBeLessThanOrEqual(80);
   });
 });
