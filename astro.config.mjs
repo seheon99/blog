@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@astrojs/react";
 import { remarkAlert } from "remark-github-blockquote-alert";
 import remarkMath from "remark-math";
+import remarkCjkFriendly from "remark-cjk-friendly";
 import rehypeKatex from "rehype-katex";
 
 import remarkObsidianEmbed from "./src/lib/remark-obsidian-embed.ts";
@@ -26,6 +27,7 @@ export default defineConfig({
       remarkAlert,
       remarkMermaid,
       remarkMath,
+      remarkCjkFriendly,
     ],
     rehypePlugins: [rehypeKatex],
   },
