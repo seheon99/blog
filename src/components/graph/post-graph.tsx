@@ -543,13 +543,6 @@ export default function PostGraph({
           })}
         </g>
       </svg>
-      {rawLinks.length === 0 && (
-        <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 text-sm text-fg-3">
-          no links yet — add{" "}
-          <code className="rounded bg-bg-2 px-1 font-mono">[[wikilinks]]</code>{" "}
-          between posts to connect them
-        </p>
-      )}
       {cardTargetId && (
         <PreviewCard
           ref={cardRef}

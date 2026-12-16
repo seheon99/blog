@@ -124,3 +124,17 @@ describe("home page — graph view chrome", () => {
     );
   });
 });
+
+describe("graph hints", () => {
+  it("stacks the empty-state and hover hints in one container", async () => {
+    const html = await renderAt("https://blog.seheon.kr/?view=graph");
+    const start = html.indexOf("data-graph-hints");
+    expect(start).toBeGreaterThanOrEqual(0);
+    const stack = html.slice(start, html.indexOf("</div>", start));
+    expect(stack).toContain("hover to preview");
+    // The fixture posts may or may not link; the hint must share the stack when shown.
+    if (html.includes("no links yet")) {
+      expect(stack).toContain("no links yet");
+    }
+  });
+});
