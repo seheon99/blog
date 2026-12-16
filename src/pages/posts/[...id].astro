@@ -37,7 +37,7 @@ interface Props {
 
 const { post, prevPost, nextPost } = Astro.props;
 const { Content, headings } = await render(post);
-const toc = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+const toc = headings.filter((h) => h.depth >= 2 && h.depth <= 4);
 
 const body = post.body ?? "";
 const minutes = readMinutes(body);
@@ -138,7 +138,7 @@ const backlinks = getBacklinks(allPosts, post.id);
                       data-toc-slug={h.slug}
                       class:list={[
                         "block border-l-2 border-transparent py-1 text-sm text-fg-3 transition-colors hover:text-fg-1 data-[active=true]:border-brand-500 data-[active=true]:font-semibold data-[active=true]:text-fg-1",
-                        h.depth === 3 ? "pl-7" : "pl-3",
+                        h.depth === 4 ? "pl-11" : h.depth === 3 ? "pl-7" : "pl-3",
                       ]}
                     >
                       {h.text}
