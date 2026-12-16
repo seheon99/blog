@@ -10,7 +10,7 @@ import { visit } from "unist-util-visit";
 const MAX_DEPTH = 6;
 
 const remarkDemoteHeadings: Plugin<[], Root> = () => {
-  return (tree) => {
+  return (tree, file) => {
     const headings: Heading[] = [];
     visit(tree, "heading", (node: Heading) => {
       headings.push(node);
@@ -20,6 +20,11 @@ const remarkDemoteHeadings: Plugin<[], Root> = () => {
     for (const h of headings) {
       h.depth = Math.min(h.depth + 1, MAX_DEPTH) as Heading["depth"];
     }
+
+    // Lets the page widen its TOC so former h3s (now h4) stay listed.
+    // `astro` data only exists inside Astro's pipeline.
+    const astro = (file.data as { astro?: { frontmatter?: Record<string, unknown> } }).astro;
+    if (astro?.frontmatter) astro.frontmatter.headingsDemoted = true;
   };
 };
 

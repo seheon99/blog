@@ -36,8 +36,10 @@ interface Props {
 }
 
 const { post, prevPost, nextPost } = Astro.props;
-const { Content, headings } = await render(post);
-const toc = headings.filter((h) => h.depth >= 2 && h.depth <= 4);
+const { Content, headings, remarkPluginFrontmatter } = await render(post);
+// Demoted posts shifted their h3s to h4; keep those in the TOC.
+const tocMaxDepth = remarkPluginFrontmatter.headingsDemoted ? 4 : 3;
+const toc = headings.filter((h) => h.depth >= 2 && h.depth <= tocMaxDepth);
 
 const body = post.body ?? "";
 const minutes = readMinutes(body);

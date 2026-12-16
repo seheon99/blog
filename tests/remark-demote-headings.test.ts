@@ -6,6 +6,19 @@ import rehypeStringify from "rehype-stringify";
 
 import remarkDemoteHeadings from "../src/lib/remark-demote-headings";
 
+async function renderFlag(md: string) {
+  const file = await unified()
+    .use(remarkParse)
+    .use(() => (_tree, f) => {
+      f.data.astro = { frontmatter: {} };
+    })
+    .use(remarkDemoteHeadings)
+    .use(remarkRehype)
+    .use(rehypeStringify)
+    .process(md);
+  return (file.data as any).astro.frontmatter.headingsDemoted;
+}
+
 async function render(md: string) {
   const file = await unified()
     .use(remarkParse)
@@ -33,5 +46,10 @@ describe("remark-demote-headings", () => {
   it("caps the shifted level at h6", async () => {
     const html = await render("# A\n\n###### F");
     expect(html).toContain("<h6>F</h6>");
+  });
+
+  it("flags demotion in frontmatter only when it demotes", async () => {
+    expect(await renderFlag("# A\n\n## B")).toBe(true);
+    expect(await renderFlag("## B")).toBeUndefined();
   });
 });
