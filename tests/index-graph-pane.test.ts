@@ -88,7 +88,7 @@ describe("home page — list view tag filter", () => {
   it("filters the writing rows down to the active tag's posts", async () => {
     const allHtml = await renderAt("https://blog.seheon.kr/");
     const filteredHtml = await renderAt(
-      "https://blog.seheon.kr/?tag=Git",
+      "https://blog.seheon.kr/?tag=JavaScript",
     );
     const countRows = (s: string) =>
       (s.match(/<a[^>]*href="\/posts\//g) ?? []).length;
