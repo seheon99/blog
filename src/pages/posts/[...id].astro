@@ -14,7 +14,7 @@ import PostFootNav from "@/components/post/post-foot-nav.astro";
 import PostGraphMini from "@/components/graph/post-graph-mini";
 
 export async function getStaticPaths() {
-  const posts = await getCollection("posts");
+  const posts = await getCollection("posts", ({ data }) => data.publish);
   const sortedPosts = [...posts].sort(
     (a, b) => b.data.createdAt.getTime() - a.data.createdAt.getTime(),
   );
@@ -36,8 +36,10 @@ interface Props {
 }
 
 const { post, prevPost, nextPost } = Astro.props;
-const { Content, headings } = await render(post);
-const toc = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+const { Content, headings, remarkPluginFrontmatter } = await render(post);
+// Demoted posts shifted their h3s to h4; keep those in the TOC.
+const tocMaxDepth = remarkPluginFrontmatter.headingsDemoted ? 4 : 3;
+const toc = headings.filter((h) => h.depth >= 2 && h.depth <= tocMaxDepth);
 
 const body = post.body ?? "";
 const minutes = readMinutes(body);
@@ -51,7 +53,7 @@ const updatedDateLabel = post.data.updatedAt
 const shouldShowUpdatedDate =
   isNotePost(post.data.type) && !!post.data.updatedAt;
 
-const allPosts = await getCollection("posts");
+const allPosts = await getCollection("posts", ({ data }) => data.publish);
 const graph = buildPostGraph(allPosts);
 const backlinks = getBacklinks(allPosts, post.id);
 ---
@@ -138,7 +140,7 @@ const backlinks = getBacklinks(allPosts, post.id);
                       data-toc-slug={h.slug}
                       class:list={[
                         "block border-l-2 border-transparent py-1 text-sm text-fg-3 transition-colors hover:text-fg-1 data-[active=true]:border-brand-500 data-[active=true]:font-semibold data-[active=true]:text-fg-1",
-                        h.depth === 3 ? "pl-7" : "pl-3",
+                        h.depth === 4 ? "pl-11" : h.depth === 3 ? "pl-7" : "pl-3",
                       ]}
                     >
                       {h.text}
