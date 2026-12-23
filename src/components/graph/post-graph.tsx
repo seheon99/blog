@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useMemo, useRef, useState } from "react";
 import { tagColor } from "@/lib/tag-colors";
 import { formatPostDate } from "@/lib/format-date";
-import type { GraphLink, GraphNode } from "@/lib/post-graph";
+import { ringLayout, type GraphLink, type GraphNode } from "@/lib/post-graph";
 import {
   forceCenter,
   forceCollide,
@@ -36,6 +36,40 @@ const LABEL_GAP = 14;
 
 function radiusFor(readMinutes: number): number {
   return NODE_RADIUS_BASE + readMinutes * NODE_RADIUS_PER_MINUTE;
+}
+
+// The hint stack lives in index.astro, outside this island, over the canvas bottom.
+function findHints(container: HTMLElement | null): Element | null {
+  return (
+    container?.closest("[data-view-pane]")?.querySelector("[data-graph-hints]") ??
+    null
+  );
+}
+
+function measureBottomHintsHeight(container: HTMLElement | null): number {
+  const hints = findHints(container);
+  if (!container || !hints) return 0;
+  const overlap =
+    container.getBoundingClientRect().bottom -
+    hints.getBoundingClientRect().top;
+  return Math.max(0, overlap);
+}
+
+const LABEL_EDGE_MARGIN = 8;
+
+// Shift a label horizontally so it stays inside the canvas.
+function keepLabelInside(
+  label: SVGTextElement | null,
+  nodeX: number,
+  canvasWidth: number,
+) {
+  if (!label) return;
+  const half = label.getComputedTextLength() / 2;
+  const min = LABEL_EDGE_MARGIN + half;
+  const max = canvasWidth - LABEL_EDGE_MARGIN - half;
+  if (min > max) return;
+  const shift = Math.min(Math.max(nodeX, min), max) - nodeX;
+  label.setAttribute("x", String(shift));
 }
 
 function makeFakeLinks(nodes: GraphNode[], count: number): GraphLink[] {
@@ -86,6 +120,9 @@ export default function PostGraph({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [size, setSize] = useState({ width: 800, height: 600 });
+  const [bottomReserve, setBottomReserve] = useState(0);
+  // Only the ring layout reads the hints; don't rebuild the force simulation for them.
+  const ringReserve = rawLinks.length === 0 ? bottomReserve : 0;
   const [pan, setPan] = useState({ x: 0, y: 0 });
 
   const simNodesRef = useRef<SimNode[]>([]);
@@ -198,16 +235,22 @@ export default function PostGraph({
     if (!el) return;
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
+        if (entry.target !== el) continue;
         const { width, height } = entry.contentRect;
         if (width === 0 || height === 0) continue;
         setSize({ width, height });
       }
+      setBottomReserve(measureBottomHintsHeight(el));
     });
     ro.observe(el);
+    // Hints can re-wrap (e.g. after fonts load) without the canvas resizing.
+    const hints = findHints(el);
+    if (hints) ro.observe(hints);
     return () => ro.disconnect();
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     const nodes: SimNode[] = rawNodes.map((n) => ({ ...n }));
     const links: SimLink[] = rawLinks.map((l) => ({ ...l }));
 
@@ -231,24 +274,34 @@ export default function PostGraph({
       groupEls.forEach((el, i) => {
         const n = nodes[i];
         el.setAttribute("transform", `translate(${n.x ?? 0},${n.y ?? 0})`);
+        keepLabelInside(el.querySelector("text"), n.x ?? 0, size.width);
       });
       updateCardPosition();
     };
 
+    // Web fonts change label widths after first paint.
+    void document.fonts?.ready.then(() => {
+      if (!cancelled) tick();
+    });
+
     if (rawLinks.length === 0) {
-      const cx = size.width / 2;
-      const cy = size.height / 2;
-      const r = Math.max(60, Math.min(cx, cy) - 80);
+      const { cx, cy, rx, ry, tilt } = ringLayout(
+        size.width,
+        size.height,
+        ringReserve,
+      );
       const total = Math.max(nodes.length, 1);
       nodes.forEach((n, i) => {
-        const angle = (i / total) * Math.PI * 2 - Math.PI / 2;
-        n.x = cx + r * Math.cos(angle);
-        n.y = cy + r * Math.sin(angle);
+        const angle = (i / total) * Math.PI * 2 - Math.PI / 2 + tilt;
+        n.x = cx + rx * Math.cos(angle);
+        n.y = cy + ry * Math.sin(angle);
         n.fx = n.x;
         n.fy = n.y;
       });
       tick();
-      return;
+      return () => {
+        cancelled = true;
+      };
     }
 
     const sim = forceSimulation(nodes)
@@ -272,11 +325,12 @@ export default function PostGraph({
     simRef.current = sim;
 
     return () => {
+      cancelled = true;
       sim.stop();
       sim.on("tick", null);
       simRef.current = null;
     };
-  }, [rawNodes, rawLinks, size.width, size.height]);
+  }, [rawNodes, rawLinks, size.width, size.height, ringReserve]);
 
   function clientToSvg(x: number, y: number): { x: number; y: number } | null {
     const svg = svgRef.current;
@@ -543,13 +597,6 @@ export default function PostGraph({
           })}
         </g>
       </svg>
-      {rawLinks.length === 0 && (
-        <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 text-sm text-fg-3">
-          no links yet — add{" "}
-          <code className="rounded bg-bg-2 px-1 font-mono">[[wikilinks]]</code>{" "}
-          between posts to connect them
-        </p>
-      )}
       {cardTargetId && (
         <PreviewCard
           ref={cardRef}

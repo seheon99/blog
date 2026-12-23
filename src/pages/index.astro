@@ -90,11 +90,25 @@ const listPosts = filteredWriting.map((post) => ({
           baseHref="/?view=graph"
         />
       </div>
-      <p
-        class="pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-bg-1/80 px-3 py-1 text-sm text-fg-3 backdrop-blur-sm"
+      <div
+        data-graph-hints
+        class="pointer-events-none absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2"
       >
-        hover to preview · click to read
-      </p>
+        {
+          graph.links.length === 0 && (
+            <p class="text-center text-sm text-fg-3">
+              no links yet — add{" "}
+              <code class="rounded bg-bg-2 px-1 font-mono">[[wikilinks]]</code>{" "}
+              between posts to connect them
+            </p>
+          )
+        }
+        <p
+          class="rounded-full bg-bg-1/80 px-3 py-1 text-sm text-fg-3 backdrop-blur-sm"
+        >
+          hover to preview · click to read
+        </p>
+      </div>
     </div>
   </section>
 </BaseLayout>
