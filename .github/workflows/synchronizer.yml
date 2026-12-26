@@ -58,10 +58,7 @@ jobs:
           ref: automation/content-sync
           submodules: true
 
-      - uses: seheon99/build-and-deploy@v1
-        with:
-          dry-run: true
-          skip-checkout: true
+      - uses: ./.github/actions/build-site
 
   merge:
     runs-on: ubuntu-latest

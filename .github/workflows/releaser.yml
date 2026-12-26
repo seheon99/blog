@@ -3,45 +3,52 @@ name: Releaser
 on:
   push:
     branches: ["main"]
-    tags: ["v*.*.*"]
   pull_request:
     branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Serialize build and deploy together. Serializing only the deploy job would let
+# a slow older build finish last and replace a newer site.
+concurrency:
+  group: releaser-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-    outputs:
-      image: ${{ steps.build.outputs.image }}
     steps:
       - uses: actions/checkout@v6
         with:
+          # Build the branch tip instead of the triggering commit, so a run that
+          # starts late or is fully re-run does not publish an older commit.
+          ref: ${{ github.ref }}
           submodules: recursive
 
-      - uses: seheon99/build-and-deploy/build@v1.5.0
-        id: build
+      - uses: ./.github/actions/build-site
+
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
         with:
-          registry: ghcr.io/${{ github.repository }}
-          dry-run: ${{ github.event_name == 'pull_request' }}
-          skip-checkout: true
+          # Name the artifact per attempt so that re-running only the deploy job
+          # fails instead of publishing an old build. Re-run all jobs instead.
+          name: github-pages-${{ github.run_attempt }}
+          path: dist
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: seheon99/build-and-deploy/deploy@v1.5.0
+      - uses: actions/deploy-pages@v5
+        id: deployment
         with:
-          image: ${{ needs.build.outputs.image }}
-          service-name: blog
-          working-directory: /srv/apps/blog
-          compose-file: compose.yaml
-          env-file: .env
-          ssh-host: ${{ secrets.SSH_HOST }}
-          ssh-user: ${{ secrets.SSH_USER }}
-          ssh-key: ${{ secrets.SSH_KEY }}
-          ssh-port: ${{ secrets.SSH_PORT || 22 }}
+          artifact_name: github-pages-${{ github.run_attempt }}
